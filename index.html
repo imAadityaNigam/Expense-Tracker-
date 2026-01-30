@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Smart Expense Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #1d2671, #c33764);
+      color: white;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h2 {
+      font-weight: 700;
+      animation: fadeDown 1s ease;
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(12px);
+      border-radius: 15px;
+      border: 1px solid rgba(255,255,255,0.2);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      transition: 0.3s;
+      animation: fadeUp 0.8s ease;
+    }
+
+    .glass-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+    }
+
+    .form-control, .form-select {
+      border-radius: 10px;
+      border: none;
+      padding: 10px;
+    }
+
+    .btn-custom {
+      background: linear-gradient(45deg, #00c6ff, #0072ff);
+      border: none;
+      border-radius: 30px;
+      font-weight: 600;
+      transition: 0.3s;
+    }
+
+    .btn-custom:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 15px rgba(0, 114, 255, 0.7);
+    }
+
+    .summary-box h4 {
+      font-weight: 700;
+      animation: pulse 1.5s infinite alternate;
+    }
+
+    canvas {
+      animation: fadeUp 1s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.05); }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container py-4">
+
+  <h2 class="text-center mb-4"> Smart Personal Expense Tracker</h2>
+
+  <!-- Income Card -->
+  <div class="glass-card p-4 mb-4">
+    <h5>Monthly Salary / Profit</h5>
+    <div class="input-group">
+      <span class="input-group-text">₹</span>
+      <input type="number" id="income" class="form-control" placeholder="Enter income">
+      <button class="btn btn-custom" onclick="setIncome()">Save</button>
+    </div>
+  </div>
+
+  <!-- Expense Card -->
+  <div class="glass-card p-4 mb-4">
+    <h5>Add Expense</h5>
+
+    <select id="category" class="form-select mb-2">
+      <option>Food</option>
+      <option>Transport</option>
+      <option>Housing</option>
+      <option>Personal</option>
+      <option>Education</option>
+      <option>Health</option>
+      <option>Entertainment</option>
+      <option>Family</option>
+      <option>Work</option>
+      <option>Financial</option>
+      <option>Travel</option>
+      <option>Emergency</option>
+    </select>
+
+    <input type="text" id="title" class="form-control mb-2" placeholder="Expense description">
+    <input type="number" id="amount" class="form-control mb-2" placeholder="Amount">
+
+    <button class="btn btn-custom w-100" onclick="addExpense()">Add Expense</button>
+  </div>
+
+  <!-- Summary -->
+  <div class="row text-center mb-4">
+    <div class="col-md-6 mb-3">
+      <div class="glass-card p-3 summary-box">
+        <h6>Total Expense</h6>
+        <h4 id="totalExpense">₹0</h4>
+      </div>
+    </div>
+
+    <div class="col-md-6 mb-3">
+      <div class="glass-card p-3 summary-box">
+        <h6>Remaining Balance</h6>
+        <h4 id="balance">₹0</h4>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="glass-card p-4">
+    <h5 class="text-center mb-3">📊 Expense Distribution</h5>
+    <canvas id="expenseChart"></canvas>
+  </div>
+
+</div>
+
+<script>
+let income = 0;
+let expenses = [];
+let chart;
+
+function setIncome() {
+  income = parseFloat(document.getElementById("income").value) || 0;
+  updateSummary();
+}
+
+function addExpense() {
+  const category = document.getElementById("category").value;
+  const title = document.getElementById("title").value;
+  const amount = parseFloat(document.getElementById("amount").value);
+
+  if (!title || !amount) return alert("Enter valid details");
+
+  expenses.push({ category, title, amount });
+  updateSummary();
+  updateChart();
+  sendToWhatsApp(category, title, amount);
+
+  document.getElementById("title").value = "";
+  document.getElementById("amount").value = "";
+}
+
+function updateSummary() {
+  const total = expenses.reduce((sum, e) => sum + e.amount, 0);
+  document.getElementById("totalExpense").innerText = "₹" + total;
+  document.getElementById("balance").innerText = "₹" + (income - total);
+}
+
+function updateChart() {
+  const categoryTotals = {};
+  expenses.forEach(e => {
+    categoryTotals[e.category] = (categoryTotals[e.category] || 0) + e.amount;
+  });
+
+  const labels = Object.keys(categoryTotals);
+  const data = Object.values(categoryTotals);
+
+  if (chart) chart.destroy();
+
+  chart = new Chart(document.getElementById("expenseChart"), {
+    type: 'doughnut',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: data
+      }]
+    }
+  });
+}
+
+function sendToWhatsApp(category, title, amount) {
+  const total = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const balance = income - total;
+
+  const message = `💸 *New Expense Added*%0A
+Category: ${category}%0A
+Title: ${title}%0A
+Amount: ₹${amount}%0A
+--------------------%0A
+Total Expense: ₹${total}%0A
+Remaining Balance: ₹${balance}`;
+
+  window.open(`https://wa.me/919115375073?text=${message}`, "_blank");
+}
+</script>
+
+</body>
+</html>
